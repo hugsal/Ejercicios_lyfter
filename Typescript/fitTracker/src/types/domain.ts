@@ -1,19 +1,15 @@
 import type { ExperienceLevel } from "../data/experienceLevel";
+import type { Weekday } from "../data/weekdays";
 
-export type Weekday =
-  | "monday"
-  | "tuesday"
-  | "wednesday"
-  | "thursday"
-  | "friday"
-  | "saturday"
-  | "sunday";
+export type { Weekday };
+
+export type CaloriesPerMinute = number;
 
 export interface Exercise {
   id: string;
   name: string;
   durationMinutes: number;
-  caloriesPerMinute: number;
+  caloriesPerMinute: CaloriesPerMinute;
   distanceKm?: number;
 }
 

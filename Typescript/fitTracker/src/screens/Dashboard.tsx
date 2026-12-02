@@ -10,24 +10,21 @@ import {
   setCurrentUser,
   updateUser,
 } from "../data/store";
-import type {
-  AuthUser,
-  Exercise,
-  RoutineEntry,
-  Weekday,
-} from "../types/domain";
-
-const weekdayNames: Record<Weekday, string> = {
-  monday: "Lunes",
-  tuesday: "Martes",
-  wednesday: "Miércoles",
-  thursday: "Jueves",
-  friday: "Viernes",
-  saturday: "Sábado",
-  sunday: "Domingo",
-};
-
-const weekdays = Object.keys(weekdayNames) as Weekday[];
+import {
+  calculateCaloriesPercentage,
+  calculateExerciseCalories,
+  calculatePace,
+  calculateRoutineCaloriesSummary,
+  calculateRoutineTotalCalories,
+  calculateTotalCalories,
+  findHighestCalorieDay,
+  findLongestExercise,
+  findMostCaloriesExercise,
+  formatTime,
+} from "../utils/stats";
+import { weekdayNames, weekdays } from "../data/weekdays";
+import type { Weekday } from "../data/weekdays";
+import type { AuthUser, Exercise, RoutineEntry } from "../types/domain";
 
 interface RoutineValues {
   routineName: string;
@@ -78,27 +75,21 @@ function Dashboard({ setView }: DashboardProps) {
   if (!user) return null;
   const activeUser: AuthUser = user;
 
-  const totalCalories = exercises.reduce(
-    (total: number, exercise: Exercise): number =>
-      total + exercise.durationMinutes * exercise.caloriesPerMinute,
-    0,
+  const totalCalories = calculateTotalCalories(exercises);
+  const longestExercise = findLongestExercise(exercises);
+  const mostCaloriesExercise = findMostCaloriesExercise(exercises);
+  const mostCaloriesValue = mostCaloriesExercise
+    ? calculateExerciseCalories(mostCaloriesExercise)
+    : 0;
+
+  const routineTotalCalories = calculateRoutineTotalCalories(
+    activeUser.routine,
   );
-  const longestExercise = exercises.reduce<Exercise | null>(
-    (longest: Exercise | null, exercise: Exercise): Exercise =>
-      !longest || exercise.durationMinutes > longest.durationMinutes
-        ? exercise
-        : longest,
-    null,
-  );
-  const mostCaloriesExercise = exercises.reduce<Exercise | null>(
-    (highest: Exercise | null, exercise: Exercise): Exercise =>
-      !highest ||
-      exercise.durationMinutes * exercise.caloriesPerMinute >
-        highest.durationMinutes * highest.caloriesPerMinute
-        ? exercise
-        : highest,
-    null,
-  );
+  const {
+    trainedDaysCount,
+    averageCaloriesPerDay: averageRoutineCaloriesPerDay,
+  } = calculateRoutineCaloriesSummary(activeUser.routine);
+  const highestCalorieDay = findHighestCalorieDay(activeUser.routine);
 
   function handleExerciseSubmit(values: ExerciseValues): void {
     const distanceValue = values.distance.trim();
@@ -242,6 +233,7 @@ function Dashboard({ setView }: DashboardProps) {
                 <th scope="col">Duración</th>
                 <th scope="col">Cal / min</th>
                 <th scope="col">Distancia</th>
+                <th scope="col">Ritmo</th>
                 <th scope="col" className="calories-heading">
                   Calorías
                 </th>
@@ -254,7 +246,11 @@ function Dashboard({ setView }: DashboardProps) {
                     <span className="activity-dot" aria-hidden="true" />
                     {exercise.name}
                   </th>
-                  <td>{exercise.durationMinutes} min</td>
+                  <td>
+                    {exercise.durationMinutes >= 60
+                      ? `${formatTime(exercise.durationMinutes)}`
+                      : `${exercise.durationMinutes} min`}
+                  </td>
                   <td>{exercise.caloriesPerMinute}</td>
                   <td>
                     {exercise.distanceKm === undefined ? (
@@ -263,10 +259,15 @@ function Dashboard({ setView }: DashboardProps) {
                       `${exercise.distanceKm} km`
                     )}
                   </td>
+                  <td>
+                    {exercise.distanceKm === undefined ? (
+                      <span className="muted">—</span>
+                    ) : (
+                      `${calculatePace(exercise.distanceKm, exercise.durationMinutes).toFixed(2)} min/km`
+                    )}
+                  </td>
                   <td className="calories">
-                    {(
-                      exercise.durationMinutes * exercise.caloriesPerMinute
-                    ).toLocaleString()}{" "}
+                    {calculateExerciseCalories(exercise).toLocaleString()}{" "}
                     <span>cal</span>
                   </td>
                 </tr>
@@ -282,8 +283,8 @@ function Dashboard({ setView }: DashboardProps) {
             </tbody>
             <tfoot>
               <tr>
-                <th scope="row" colSpan={4}>
-                  Total de calorías
+                <th scope="row" colSpan={5}>
+                  Total de calorías registradas
                 </th>
                 <td className="total-calories">
                   {totalCalories.toLocaleString()} <span>cal</span>
@@ -401,6 +402,12 @@ function Dashboard({ setView }: DashboardProps) {
                 )}
               </ul>
             )}
+            <div className="routine-total">
+              <span>Total de calorías de la rutina</span>
+              <strong className="total-calories">
+                {routineTotalCalories.toLocaleString()} <span>cal</span>
+              </strong>
+            </div>
           </div>
         </div>
       </section>
@@ -433,17 +440,102 @@ function Dashboard({ setView }: DashboardProps) {
               <p className="summary-label">Más calorías</p>
               <h3>{mostCaloriesExercise?.name ?? "Sin ejercicios"}</h3>
               <p className="summary-value">
-                {mostCaloriesExercise
-                  ? (
-                      mostCaloriesExercise.durationMinutes *
-                      mostCaloriesExercise.caloriesPerMinute
-                    ).toLocaleString()
+                {mostCaloriesValue.toLocaleString()}{" "}
+                <span>
+                  cal (
+                  {mostCaloriesExercise
+                    ? calculateCaloriesPercentage(
+                        mostCaloriesValue,
+                        totalCalories,
+                      )
+                    : 0}
+                  %)
+                </span>
+              </p>
+            </div>
+          </article>
+          <article className="panel summary-card">
+            <span className="summary-icon average-icon" aria-hidden="true">
+              ◈
+            </span>
+            <div>
+              <p className="summary-label">Promedio por día entrenado</p>
+              <h3>
+                {trainedDaysCount === 0
+                  ? "Sin días entrenados"
+                  : `${trainedDaysCount} ${trainedDaysCount === 1 ? "día con ejercicio" : "días con ejercicio"}`}
+              </h3>
+              <p className="summary-value">
+                {averageRoutineCaloriesPerDay.toLocaleString(undefined, {
+                  maximumFractionDigits: 1,
+                })}{" "}
+                <span>cal / día</span>
+              </p>
+            </div>
+          </article>
+          <article className="panel summary-card">
+            <span className="summary-icon peak-day-icon" aria-hidden="true">
+              ▲
+            </span>
+            <div>
+              <p className="summary-label">Día con más calorías</p>
+              <h3>
+                {highestCalorieDay
+                  ? weekdayNames[highestCalorieDay.weekday]
+                  : "Sin días entrenados"}
+              </h3>
+              <p className="summary-value">
+                {highestCalorieDay
+                  ? highestCalorieDay.calories.toLocaleString()
                   : 0}{" "}
                 <span>cal</span>
               </p>
             </div>
           </article>
         </div>
+
+        <article className="panel calories-breakdown-panel">
+          <div className="breakdown-header">
+            <p className="preview-title">
+              Porcentaje de calorías por ejercicio
+            </p>
+            <span className="exercise-count">
+              {totalCalories.toLocaleString()} cal totales
+            </span>
+          </div>
+          {exercises.length === 0 ? (
+            <p className="empty-routine">
+              Aún no hay ejercicios registrados para comparar.
+            </p>
+          ) : (
+            <ul className="calories-breakdown-list">
+              {exercises.map((exercise: Exercise) => {
+                const exerciseCalories = calculateExerciseCalories(exercise);
+                const percentage = calculateCaloriesPercentage(
+                  exerciseCalories,
+                  totalCalories,
+                );
+
+                return (
+                  <li key={exercise.id} className="breakdown-item">
+                    <div className="breakdown-row">
+                      <strong>{exercise.name}</strong>
+                      <span>
+                        {exerciseCalories.toLocaleString()} cal ({percentage}%)
+                      </span>
+                    </div>
+                    <div className="breakdown-bar" aria-hidden="true">
+                      <div
+                        className="breakdown-fill"
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </article>
       </section>
 
       {isExerciseModalOpen && (

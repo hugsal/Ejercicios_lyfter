@@ -490,6 +490,25 @@
   font-weight: 600;
 }
 
+.routine-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #dfe3f2;
+  color: #505b79;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.routine-total strong span {
+  color: #838ca6;
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+
 .workouts-panel {
   margin-bottom: 1.6875rem;
   padding: 1.4375rem 1.5625rem 0.625rem;
@@ -639,6 +658,16 @@ tfoot td {
   color: #4d9fc0;
 }
 
+.average-icon {
+  background: #eef9f2;
+  color: #3f9b6d;
+}
+
+.peak-day-icon {
+  background: #fff4e8;
+  color: #d6812c;
+}
+
 .summary-label {
   margin: 0 0 0.25rem;
   color: #838ca6;
@@ -662,6 +691,67 @@ tfoot td {
   color: #838ca6;
   font-size: 0.6875rem;
   font-weight: 400;
+}
+
+.calories-breakdown-panel {
+  margin-top: 1rem;
+  padding: 1.125rem 1.25rem;
+}
+
+.breakdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+}
+
+.breakdown-header .preview-title {
+  margin: 0;
+}
+
+.calories-breakdown-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.breakdown-item {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.breakdown-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.breakdown-row strong {
+  color: #303a5c;
+  font-weight: 600;
+}
+
+.breakdown-row span {
+  color: #655bb7;
+  font-weight: 600;
+}
+
+.breakdown-bar {
+  height: 0.4375rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #edf0f7;
+}
+
+.breakdown-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #625bb8;
 }
 
 @media (max-width: 600px) {

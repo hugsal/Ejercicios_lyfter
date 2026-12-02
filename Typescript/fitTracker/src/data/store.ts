@@ -21,7 +21,10 @@ export function registerUser(user: AuthUser): void {
   users.push(user);
 }
 
-export function authenticateUser(email: string, password: string): AuthUser | null {
+export function authenticateUser(
+  email: string,
+  password: string,
+): AuthUser | null {
   return (
     users.find(
       (user: AuthUser): boolean =>

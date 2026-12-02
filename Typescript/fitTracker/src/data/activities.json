@@ -16,7 +16,7 @@
     {
       "id": "seed-swimming",
       "name": "Swimming",
-      "durationMinutes": 60,
+      "durationMinutes": 90,
       "caloriesPerMinute": 12,
       "distanceKm": 9.6
     }
