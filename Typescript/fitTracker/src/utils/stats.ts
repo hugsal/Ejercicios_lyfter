@@ -1,5 +1,8 @@
+import { exerciseCategories } from "../data/categories";
 import type {
+  CardioExercise,
   Exercise,
+  ExerciseCategory,
   RoutineEntry,
   WeeklyRoutine,
   Weekday,
@@ -14,6 +17,13 @@ export interface RoutineCaloriesSummary {
 export interface HighestCalorieDay {
   weekday: Weekday;
   calories: number;
+}
+
+export interface CategoryGroupSummary {
+  category: ExerciseCategory;
+  exercises: Exercise[];
+  totalCalories: number;
+  totalDurationMinutes: number;
 }
 
 function groupCaloriesByWeekday(routine: WeeklyRoutine): Map<Weekday, number> {
@@ -31,10 +41,10 @@ function groupCaloriesByWeekday(routine: WeeklyRoutine): Map<Weekday, number> {
 }
 
 /**
- * Calculates total calories burned in a single exercise.
+ * Returns total calories burned in a single exercise.
  */
 export function calculateExerciseCalories(exercise: Exercise): number {
-  return exercise.durationMinutes * exercise.caloriesPerMinute;
+  return exercise.calories;
 }
 
 /**
@@ -49,14 +59,19 @@ export function calculateTotalCalories(exercises: Exercise[]): number {
 }
 
 /**
- * Finds the exercise with the longest duration, or null if the list is empty.
+ * Finds the cardio exercise with the longest duration, or null if none exists.
  */
-export function findLongestExercise(exercises: Exercise[]): Exercise | null {
-  return exercises.reduce<Exercise | null>(
-    (longest: Exercise | null, exercise: Exercise): Exercise =>
-      !longest || exercise.durationMinutes > longest.durationMinutes
-        ? exercise
-        : longest,
+export function findLongestExercise(
+  exercises: Exercise[],
+): CardioExercise | null {
+  return exercises.reduce<CardioExercise | null>(
+    (longest: CardioExercise | null, exercise: Exercise): CardioExercise | null => {
+      if (exercise.category !== "cardio") return longest;
+      if (!longest || exercise.durationMinutes > longest.durationMinutes) {
+        return exercise;
+      }
+      return longest;
+    },
     null,
   );
 }
@@ -81,7 +96,45 @@ export function calculatePace(
   distanceKm: number,
   durationMinutes: number,
 ): number {
+  if (distanceKm <= 0) return 0;
   return durationMinutes / distanceKm;
+}
+
+/**
+ * Groups exercises by category in canonical order with per-category totals.
+ */
+export function groupExercisesByCategory(
+  exercises: Exercise[],
+): CategoryGroupSummary[] {
+  const grouped = new Map<ExerciseCategory, Exercise[]>();
+
+  for (const exercise of exercises) {
+    const list = grouped.get(exercise.category) ?? [];
+    list.push(exercise);
+    grouped.set(exercise.category, list);
+  }
+
+  const summaries: CategoryGroupSummary[] = [];
+  for (const category of exerciseCategories) {
+    const categoryExercises = grouped.get(category);
+    if (!categoryExercises || categoryExercises.length === 0) continue;
+
+    const totalCalories = calculateTotalCalories(categoryExercises);
+    const totalDurationMinutes = categoryExercises.reduce(
+      (minutes: number, item: Exercise): number =>
+        item.category === "cardio" ? minutes + item.durationMinutes : minutes,
+      0,
+    );
+
+    summaries.push({
+      category,
+      exercises: categoryExercises,
+      totalCalories,
+      totalDurationMinutes,
+    });
+  }
+
+  return summaries;
 }
 
 /**
