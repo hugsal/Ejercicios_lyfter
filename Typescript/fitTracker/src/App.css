@@ -287,6 +287,12 @@
   gap: 0.75rem;
 }
 
+.form-row-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
 .input-form input,
 .input-form select {
   min-width: 0;
@@ -574,7 +580,8 @@ tbody th {
   border-radius: 50%;
 }
 
-.running {
+.running,
+.cardio {
   background: #7085e8;
 }
 
@@ -582,8 +589,32 @@ tbody th {
   background: #9a7ce1;
 }
 
-.swimming {
+.swimming,
+.flexibility {
   background: #5bb8d7;
+}
+
+.category-group-row td {
+  padding: 0.6875rem 0.625rem;
+  border-top: 1px solid #edf0f7;
+  border-bottom: 1px solid #edf0f7;
+  background: #f8f9fd;
+}
+
+.category-group-title {
+  color: #242d4e;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.category-group-summary {
+  color: #697493;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.exercise-details {
+  color: #596481;
 }
 
 .calories-heading,
@@ -792,6 +823,10 @@ tfoot td {
 
   .exercise-modal {
     padding: 1.1875rem;
+  }
+
+  .form-row-three {
+    grid-template-columns: 1fr;
   }
 
   .profile-panel {

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Field, Form, Formik } from "formik";
 import type { FormikErrors, FormikHelpers, FormikProps } from "formik";
-import type { KeyboardEvent, MouseEvent } from "react";
+import type { KeyboardEvent } from "react";
 import type { SetView } from "../App";
 import {
   addExerciseForUser,
@@ -20,23 +20,86 @@ import {
   findHighestCalorieDay,
   findLongestExercise,
   findMostCaloriesExercise,
-  formatTime,
+  groupExercisesByCategory,
 } from "../utils/stats";
+import type { CategoryGroupSummary } from "../utils/stats";
+import { categoryMetadata } from "../data/categories";
 import { weekdayNames, weekdays } from "../data/weekdays";
 import type { Weekday } from "../data/weekdays";
-import type { AuthUser, Exercise, RoutineEntry } from "../types/domain";
+import type {
+  AuthUser,
+  Exercise,
+  RoutineEntry,
+  ExerciseValues,
+  RoutineValues,
+} from "../types/domain";
+import ExerciseModal from "../components/ExerciseModal";
 
-interface RoutineValues {
-  routineName: string;
-  weekday: string;
-  routineExercise: string;
+function buildExerciseFromValues(values: ExerciseValues): Exercise {
+  const id = crypto.randomUUID();
+  const name = values.exerciseName.trim();
+  const calories = Number(values.calories);
+
+  switch (values.category) {
+    case "cardio":
+      return {
+        id,
+        name,
+        category: "cardio",
+        durationMinutes: Number(values.duration),
+        distanceKm: Number(values.distance),
+        calories,
+      };
+    case "strength":
+      return {
+        id,
+        name,
+        category: "strength",
+        sets: Number(values.sets),
+        reps: Number(values.reps),
+        weightKg: Number(values.weight),
+        calories,
+      };
+    case "flexibility":
+      return {
+        id,
+        name,
+        category: "flexibility",
+        posesCount: Number(values.posesCount),
+        calories,
+      };
+  }
 }
 
-interface ExerciseValues {
-  exerciseName: string;
-  duration: string;
-  caloriesPerMinute: string;
-  distance: string;
+function formatCategorySummary(group: CategoryGroupSummary): string {
+  const countLabel = `${group.exercises.length} ${group.exercises.length === 1 ? "ejercicio" : "ejercicios"}`;
+  const caloriesLabel = `${group.totalCalories.toLocaleString()} kcal`;
+
+  if (group.category === "cardio") {
+    return `(${countLabel}, ${group.totalDurationMinutes} min, ${caloriesLabel})`;
+  }
+
+  return `(${countLabel}, ${caloriesLabel})`;
+}
+
+function formatExerciseDetails(exercise: Exercise): string {
+  switch (exercise.category) {
+    case "cardio": {
+      const pace = calculatePace(
+        exercise.distanceKm,
+        exercise.durationMinutes,
+      ).toFixed(2);
+      return `${exercise.durationMinutes} min | ${exercise.distanceKm} km | Ritmo: ${pace} min/km`;
+    }
+    case "strength": {
+      const seriesLabel = exercise.sets === 1 ? "serie" : "series";
+      return `${exercise.sets} ${seriesLabel} x ${exercise.reps} reps | ${exercise.weightKg} kg`;
+    }
+    case "flexibility": {
+      const posesLabel = exercise.posesCount === 1 ? "pose" : "poses";
+      return `${exercise.posesCount} ${posesLabel}`;
+    }
+  }
 }
 
 function avatarName(name: string): string {
@@ -91,16 +154,10 @@ function Dashboard({ setView }: DashboardProps) {
   } = calculateRoutineCaloriesSummary(activeUser.routine);
   const highestCalorieDay = findHighestCalorieDay(activeUser.routine);
 
+  const groupedExercises = groupExercisesByCategory(exercises);
+
   function handleExerciseSubmit(values: ExerciseValues): void {
-    const distanceValue = values.distance.trim();
-    const distanceKm = distanceValue === "" ? undefined : Number(distanceValue);
-    const exercise: Exercise = {
-      id: crypto.randomUUID(),
-      name: values.exerciseName.trim(),
-      durationMinutes: Number(values.duration),
-      caloriesPerMinute: Number(values.caloriesPerMinute),
-      ...(distanceKm === undefined ? {} : { distanceKm }),
-    };
+    const exercise = buildExerciseFromValues(values);
     addExerciseForUser(activeUser.id, exercise);
     setExercises((currentExercises: Exercise[]): Exercise[] => [
       ...currentExercises,
@@ -207,12 +264,12 @@ function Dashboard({ setView }: DashboardProps) {
         <div className="section-heading">
           <div>
             <p className="eyebrow">TU PROGRESO</p>
-            <h2 id="workouts-title">Ejercicios registrados</h2>
+            <h2 id="workouts-title">Catálogo de ejercicios</h2>
           </div>
           <div className="section-actions">
             <span className="exercise-count">
               {exercises.length}{" "}
-              {exercises.length === 1 ? "actividad" : "actividades"}
+              {exercises.length === 1 ? "ejercicio" : "ejercicios"}
             </span>
             <button
               type="button"
@@ -230,51 +287,49 @@ function Dashboard({ setView }: DashboardProps) {
             <thead>
               <tr>
                 <th scope="col">Ejercicio</th>
-                <th scope="col">Duración</th>
-                <th scope="col">Cal / min</th>
-                <th scope="col">Distancia</th>
-                <th scope="col">Ritmo</th>
+                <th scope="col">Detalles</th>
                 <th scope="col" className="calories-heading">
                   Calorías
                 </th>
               </tr>
             </thead>
             <tbody>
-              {exercises.map((exercise: Exercise) => (
-                <tr key={exercise.id}>
-                  <th scope="row">
-                    <span className="activity-dot" aria-hidden="true" />
-                    {exercise.name}
-                  </th>
-                  <td>
-                    {exercise.durationMinutes >= 60
-                      ? `${formatTime(exercise.durationMinutes)}`
-                      : `${exercise.durationMinutes} min`}
-                  </td>
-                  <td>{exercise.caloriesPerMinute}</td>
-                  <td>
-                    {exercise.distanceKm === undefined ? (
-                      <span className="muted">—</span>
-                    ) : (
-                      `${exercise.distanceKm} km`
-                    )}
-                  </td>
-                  <td>
-                    {exercise.distanceKm === undefined ? (
-                      <span className="muted">—</span>
-                    ) : (
-                      `${calculatePace(exercise.distanceKm, exercise.durationMinutes).toFixed(2)} min/km`
-                    )}
-                  </td>
-                  <td className="calories">
-                    {calculateExerciseCalories(exercise).toLocaleString()}{" "}
-                    <span>cal</span>
-                  </td>
-                </tr>
+              {groupedExercises.map((group: CategoryGroupSummary) => (
+                <Fragment key={group.category}>
+                  <tr className="category-group-row">
+                    <td colSpan={3}>
+                      <span className="category-group-title">
+                        {categoryMetadata[group.category].icon}{" "}
+                        {categoryMetadata[group.category].label}
+                      </span>{" "}
+                      <span className="category-group-summary">
+                        {formatCategorySummary(group)}
+                      </span>
+                    </td>
+                  </tr>
+                  {group.exercises.map((exercise: Exercise) => (
+                    <tr key={exercise.id}>
+                      <th scope="row">
+                        <span
+                          className={`activity-dot ${exercise.category}`}
+                          aria-hidden="true"
+                        />
+                        {exercise.name}
+                      </th>
+                      <td className="exercise-details">
+                        {formatExerciseDetails(exercise)}
+                      </td>
+                      <td className="calories">
+                        {calculateExerciseCalories(exercise).toLocaleString()}{" "}
+                        <span>kcal</span>
+                      </td>
+                    </tr>
+                  ))}
+                </Fragment>
               ))}
               {exercises.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="empty-table">
+                  <td colSpan={3} className="empty-table">
                     Aún no tienes ejercicios registrados. Agrega tu primera
                     actividad.
                   </td>
@@ -283,11 +338,12 @@ function Dashboard({ setView }: DashboardProps) {
             </tbody>
             <tfoot>
               <tr>
-                <th scope="row" colSpan={5}>
-                  Total de calorías registradas
+                <th scope="row" colSpan={2}>
+                  Total: {exercises.length}{" "}
+                  {exercises.length === 1 ? "ejercicio" : "ejercicios"}
                 </th>
                 <td className="total-calories">
-                  {totalCalories.toLocaleString()} <span>cal</span>
+                  {totalCalories.toLocaleString()} <span>kcal</span>
                 </td>
               </tr>
             </tfoot>
@@ -539,153 +595,11 @@ function Dashboard({ setView }: DashboardProps) {
       </section>
 
       {isExerciseModalOpen && (
-        <div
-          className="modal-backdrop"
-          onClick={(event: MouseEvent<HTMLDivElement>): void => {
-            if (event.target === event.currentTarget) {
-              setIsExerciseModalOpen(false);
-            }
-          }}
-          onKeyDown={handleBackdropKeyDown}
-        >
-          <section
-            className="panel exercise-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="exercise-form-title"
-          >
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">NUEVA ACTIVIDAD</p>
-                <h2 id="exercise-form-title">Registrar ejercicio</h2>
-              </div>
-              <button
-                className="modal-close"
-                type="button"
-                aria-label="Cerrar"
-                onClick={(): void => setIsExerciseModalOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-            <Formik<ExerciseValues>
-              initialValues={{
-                exerciseName: "",
-                duration: "",
-                caloriesPerMinute: "",
-                distance: "",
-              }}
-              validate={(values: ExerciseValues) => {
-                const errors: FormikErrors<ExerciseValues> = {};
-                const duration = Number(values.duration);
-                const caloriesPerMinute = Number(values.caloriesPerMinute);
-                const distance = values.distance.trim();
-                const distanceKm = Number(distance);
-
-                if (!values.exerciseName.trim()) {
-                  errors.exerciseName = "Ingresa el nombre del ejercicio.";
-                }
-                if (
-                  !values.duration ||
-                  !Number.isFinite(duration) ||
-                  duration <= 0
-                ) {
-                  errors.duration = "Ingresa una duración válida.";
-                }
-                if (
-                  !values.caloriesPerMinute ||
-                  !Number.isFinite(caloriesPerMinute) ||
-                  caloriesPerMinute < 0
-                ) {
-                  errors.caloriesPerMinute = "Ingresa las calorías por minuto.";
-                }
-                if (
-                  distance !== "" &&
-                  (!Number.isFinite(distanceKm) || distanceKm < 0)
-                ) {
-                  errors.distance = "Ingresa una distancia válida.";
-                }
-                return errors;
-              }}
-              onSubmit={handleExerciseSubmit}
-            >
-              {({ isValid, submitCount }: FormikProps<ExerciseValues>) => (
-                <Form className="input-form">
-                  <label>
-                    Nombre del ejercicio
-                    <Field
-                      type="text"
-                      name="exerciseName"
-                      placeholder="Ej. Running"
-                      required
-                      autoFocus
-                    />
-                  </label>
-                  <div className="form-row">
-                    <label>
-                      Duración
-                      <span className="input-with-unit">
-                        <Field
-                          type="number"
-                          name="duration"
-                          min="1"
-                          step="1"
-                          placeholder="45"
-                          required
-                        />
-                        <span>min</span>
-                      </span>
-                    </label>
-                    <label>
-                      Calorías por minuto
-                      <span className="input-with-unit">
-                        <Field
-                          type="number"
-                          name="caloriesPerMinute"
-                          min="0"
-                          step="0.1"
-                          placeholder="10.4"
-                          required
-                        />
-                        <span>cal</span>
-                      </span>
-                    </label>
-                  </div>
-                  <label>
-                    Distancia <span className="optional-label">Opcional</span>
-                    <span className="input-with-unit">
-                      <Field
-                        type="number"
-                        name="distance"
-                        min="0"
-                        step="0.1"
-                        placeholder="Ej. 5.2"
-                      />
-                      <span>km</span>
-                    </span>
-                  </label>
-                  {submitCount > 0 && !isValid && (
-                    <p className="error-message">
-                      Revisa los datos del ejercicio antes de guardarlo.
-                    </p>
-                  )}
-                  <div className="modal-actions">
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      onClick={(): void => setIsExerciseModalOpen(false)}
-                    >
-                      Cancelar
-                    </button>
-                    <button type="submit" className="primary-button">
-                      Guardar ejercicio
-                    </button>
-                  </div>
-                </Form>
-              )}
-            </Formik>
-          </section>
-        </div>
+        <ExerciseModal
+          setIsExerciseModalOpen={setIsExerciseModalOpen}
+          handleBackdropKeyDown={handleBackdropKeyDown}
+          handleExerciseSubmit={handleExerciseSubmit}
+        />
       )}
     </main>
   );

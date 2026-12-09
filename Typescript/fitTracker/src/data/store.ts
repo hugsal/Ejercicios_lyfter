@@ -1,13 +1,47 @@
 import initialActivities from "./activities.json";
 import initialUsers from "./users";
-import type { AuthUser, Exercise } from "../types/domain";
+import type { AuthUser, Exercise, SeedActivity } from "../types/domain";
+
+function toExercise(seed: SeedActivity): Exercise {
+  switch (seed.category) {
+    case "cardio":
+      return {
+        id: seed.id,
+        name: seed.name,
+        category: "cardio",
+        durationMinutes: seed.durationMinutes ?? 0,
+        distanceKm: seed.distanceKm ?? 0,
+        calories: seed.calories,
+      };
+    case "strength":
+      return {
+        id: seed.id,
+        name: seed.name,
+        category: "strength",
+        sets: seed.sets ?? 0,
+        reps: seed.reps ?? 0,
+        weightKg: seed.weightKg ?? 0,
+        calories: seed.calories,
+      };
+    case "flexibility":
+      return {
+        id: seed.id,
+        name: seed.name,
+        category: "flexibility",
+        posesCount: seed.posesCount ?? 0,
+        calories: seed.calories,
+      };
+    default:
+      throw new Error(`Categoría desconocida en actividades: ${seed.category}`);
+  }
+}
 
 const users: AuthUser[] = [...initialUsers];
 const currentExercises = new Map<number, Exercise[]>([
   [
     1,
     initialActivities["1"].map(
-      (exercise: Exercise): Exercise => ({ ...exercise }),
+      (seed: SeedActivity): Exercise => toExercise(seed),
     ),
   ],
 ]);
